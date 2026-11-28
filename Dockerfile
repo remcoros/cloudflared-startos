@@ -20,4 +20,5 @@ RUN \
 COPY --chmod=0755 --from=cloudflared /usr/local/bin/cloudflared /usr/local/bin/cloudflared
 
 COPY --chmod=0755 scripts/cf-login.sh /usr/local/bin/cf-login.sh
+COPY --chmod=0755 scripts/start-metrics-proxy.sh /usr/local/bin/start-metrics-proxy.sh
 COPY assets/metrics-nginx.conf /etc/nginx/cloudflared-metrics.conf

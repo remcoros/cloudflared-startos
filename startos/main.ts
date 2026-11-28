@@ -75,13 +75,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       'metrics-proxy',
     ),
     exec: {
-      command: [
-        '/usr/sbin/nginx',
-        '-c',
-        '/etc/nginx/cloudflared-metrics.conf',
-        '-g',
-        'daemon off;',
-      ],
+      command: ['/usr/local/bin/start-metrics-proxy.sh'],
     },
     ready: {
       display: i18n('Metrics'),
@@ -96,15 +90,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
           (response) => response.ok,
           () => false,
         )
-        return reachable
-          ? {
-              result: 'success',
-              message: i18n('Prometheus metrics are available'),
-            }
-          : {
-              result: 'failure',
-              message: i18n('Prometheus metrics are unavailable'),
-            }
+        return {
+          result: reachable ? 'success' : 'failure',
+          message: reachable
+            ? i18n('Prometheus metrics are available')
+            : i18n('Prometheus metrics are unavailable'),
+        }
       },
     },
     requires: ['primary'],
