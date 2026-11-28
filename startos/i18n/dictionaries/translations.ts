@@ -8,6 +8,8 @@ export default {
     3: 'El túnel Cloudflare no está ejecutándose',
     4: 'No hay ningún túnel de Cloudflare configurado.',
     5: 'La configuración de Cloudflared no está disponible.',
+    6: 'Las métricas de Prometheus están disponibles',
+    7: 'Las métricas de Prometheus no están disponibles',
 
     // interfaces.ts
     100: 'Métricas',
@@ -169,6 +171,8 @@ export default {
     3: 'Cloudflare-Tunnel läuft nicht',
     4: 'Es ist kein Cloudflare-Tunnel konfiguriert.',
     5: 'Die Cloudflared-Konfiguration ist nicht verfügbar.',
+    6: 'Prometheus-Metriken sind verfügbar',
+    7: 'Prometheus-Metriken sind nicht verfügbar',
 
     // interfaces.ts
     100: 'Metriken',
@@ -330,6 +334,8 @@ export default {
     3: 'Tunel Cloudflare nie jest uruchomiony',
     4: 'Nie skonfigurowano żadnego tunelu Cloudflare.',
     5: 'Konfiguracja Cloudflared jest niedostępna.',
+    6: 'Metryki Prometheusa są dostępne',
+    7: 'Metryki Prometheusa są niedostępne',
 
     // interfaces.ts
     100: 'Metryki',
@@ -491,6 +497,8 @@ export default {
     3: "Le tunnel Cloudflare n'est pas en cours d'exécution",
     4: "Aucun tunnel Cloudflare n'est configuré.",
     5: "La configuration de Cloudflared n'est pas disponible.",
+    6: 'Les métriques Prometheus sont disponibles',
+    7: 'Les métriques Prometheus sont indisponibles',
 
     // interfaces.ts
     100: 'Métriques',

@@ -10,7 +10,7 @@ FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0
 RUN \
     apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
-        ca-certificates && \
+        ca-certificates nginx && \
     apt-get autoclean && \
     rm -rf \
       /var/lib/apt/lists/* \
@@ -20,3 +20,4 @@ RUN \
 COPY --chmod=0755 --from=cloudflared /usr/local/bin/cloudflared /usr/local/bin/cloudflared
 
 COPY --chmod=0755 scripts/cf-login.sh /usr/local/bin/cf-login.sh
+COPY assets/metrics-nginx.conf /etc/nginx/cloudflared-metrics.conf

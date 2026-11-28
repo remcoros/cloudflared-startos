@@ -3,6 +3,8 @@ import { sdk } from './sdk'
 import { i18n } from './i18n'
 import { metricsPort } from './interfaces'
 
+const diagnosticsPort = 20242
+
 export const main = sdk.setupMain(async ({ effects }) => {
   console.info('Starting cloudflared...')
 
@@ -14,7 +16,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     throw new Error(i18n('No Cloudflare tunnel is configured.'))
   }
 
-  return sdk.Daemons.of(effects).addDaemon('primary', {
+  const daemons = sdk.Daemons.of(effects).addDaemon('primary', {
     subcontainer: sdk.SubContainer.of(
       effects,
       {
@@ -41,7 +43,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         '--no-autoupdate',
         '--management-diagnostics=false',
         '--metrics',
-        `0.0.0.0:${metricsPort}`,
+        `127.0.0.1:${diagnosticsPort}`,
         'tunnel',
         '--credentials-file',
         `/root/.cloudflared/${tunnelId}.json`,
@@ -55,7 +57,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       fn: () =>
         sdk.healthCheck.checkWebUrl(
           effects,
-          `http://127.0.0.1:${metricsPort}/metrics`,
+          `http://127.0.0.1:${diagnosticsPort}/metrics`,
           {
             successMessage: i18n('Cloudflare tunnel is running'),
             errorMessage: i18n('Cloudflare tunnel is not running'),
@@ -63,5 +65,48 @@ export const main = sdk.setupMain(async ({ effects }) => {
         ),
     },
     requires: [],
+  })
+
+  return daemons.addDaemon('metrics-proxy', {
+    subcontainer: sdk.SubContainer.of(
+      effects,
+      { imageId: 'main' },
+      sdk.Mounts.of(),
+      'metrics-proxy',
+    ),
+    exec: {
+      command: [
+        '/usr/sbin/nginx',
+        '-c',
+        '/etc/nginx/cloudflared-metrics.conf',
+        '-g',
+        'daemon off;',
+      ],
+    },
+    ready: {
+      display: i18n('Metrics'),
+      fn: async () => {
+        const reachable = await fetch(
+          `http://127.0.0.1:${metricsPort}/metrics`,
+          {
+            method: 'HEAD',
+            signal: AbortSignal.timeout(1000),
+          },
+        ).then(
+          (response) => response.ok,
+          () => false,
+        )
+        return reachable
+          ? {
+              result: 'success',
+              message: i18n('Prometheus metrics are available'),
+            }
+          : {
+              result: 'failure',
+              message: i18n('Prometheus metrics are unavailable'),
+            }
+      },
+    },
+    requires: ['primary'],
   })
 })

@@ -26,6 +26,10 @@ A running Cloudflare tunnel, plus the ability to put any of your other services 
 
 To manage a second domain, run **Add DNS Zone** (the login action takes this name once you have one domain) and approve the next one. Each run authorizes exactly one domain.
 
+## Monitoring with Prometheus
+
+Open **Interfaces** and copy the **Metrics** address into your Prometheus scrape configuration. This address serves the `/metrics` endpoint. Tunnel diagnostics are available only within the service.
+
 ## Giving a service a public address
 
 1. Open the service you want to reach publicly and go to the address list for the interface you want to expose.

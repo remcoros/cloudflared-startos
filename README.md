@@ -35,7 +35,7 @@
 
 ## Image and Container Runtime
 
-One image, built here rather than pulled: the upstream image is distroless, and this package needs a shell for its login helper and for every one-shot `cloudflared` invocation. The Dockerfile copies the upstream `cloudflared` binary onto a Debian 13 slim base pinned by digest and installs `ca-certificates` from Debian.
+The package builds one image. It copies `cloudflared` from the upstream distroless image onto a digest-pinned Debian 13 slim base with a shell for login and one-shot commands. The image installs `ca-certificates` and Nginx from Debian.
 
 | Property      | Value                                                               |
 | ------------- | ------------------------------------------------------------------- |
@@ -43,12 +43,13 @@ One image, built here rather than pulled: the upstream image is distroless, and 
 | Architectures | x86_64, aarch64 (other CPUs run an available image under emulation) |
 | Command       | `cloudflared … tunnel --credentials-file … run <tunnel>`            |
 
-| Subcontainer | Purpose                                                                  |
-| ------------ | ------------------------------------------------------------------------ |
-| `main`       | The `primary` daemon running the tunnel — the one to `attach` to         |
-| `cf-login`   | Short-lived; runs `cf-login.sh`, which drives `cloudflared tunnel login` |
-| `cf-cmd`     | Short-lived; runs `cloudflared tunnel list` / `create` / `token`         |
-| `route-dns`  | Short-lived; runs `cloudflared tunnel route dns` to create a CNAME       |
+| Subcontainer    | Purpose                                                                  |
+| --------------- | ------------------------------------------------------------------------ |
+| `main`          | The `primary` daemon running the tunnel — the one to `attach` to         |
+| `metrics-proxy` | Nginx serving the Prometheus scrape endpoint                             |
+| `cf-login`      | Short-lived; runs `cf-login.sh`, which drives `cloudflared tunnel login` |
+| `cf-cmd`        | Short-lived; runs `cloudflared tunnel list` / `create` / `token`         |
+| `route-dns`     | Short-lived; runs `cloudflared tunnel route dns` to create a CNAME       |
 
 Autoupdate is disabled (`--no-autoupdate`) and the management-diagnostics channel is off; the binary is replaced by installing a new package version.
 
@@ -102,7 +103,7 @@ One interface, and it is not how traffic reaches the tunnel. All routed traffic 
 | --------- | --------- | ---- | ----- | ------------------------------------------------ |
 | Metrics   | `metrics` | api  | 20241 | cloudflared's Prometheus endpoint, at `/metrics` |
 
-The daemon binds the metrics server on all interfaces inside its container so the health check and the exported address both reach it.
+Cloudflared binds its diagnostics listener to `127.0.0.1:20242`. Nginx listens on port `20241` over IPv4 and IPv6 and forwards only `GET` and `HEAD` requests for `/metrics` to the loopback listener. The Metrics interface exports the Nginx port.
 
 Routes this package manages point at other services by their **bridge address**. The store records the package id, host id, and internal port, together with the last origin written to Cloudflare for ownership checks. An init handler watches the managed targets and their resolved bridge addresses. When a target's assigned port changes, its Cloudflare route updates automatically without restarting the tunnel. Routes added while the service is running are watched too. Package presence is watched separately from the bridge address. Uninstalling a target service automatically removes its owned Cloudflare tunnel rule, its CNAME pointing at that tunnel, and its local managed-route record. An already-missing target is cleaned up at ordinary initialization and after an update too, catching uninstalls while Cloudflare Tunnel was unavailable. Restore deferrals are the exception described below. Stopping a service, disabling a binding, or losing a binding in an installed package does not request deletion. Reinstalling a service does not recreate a deleted hostname; add it again from the service’s addresses. Remote cleanup failures retain deletion intent and raise the repair task while other resolvable managed routes continue to reconcile.
 
@@ -153,13 +154,14 @@ The repair task re-arms itself: running the action clears it, and a failed repai
 
 ## Health Checks
 
-One check, on the only daemon.
+Each daemon has its own readiness check. The metrics proxy starts once the tunnel process serves its local metrics endpoint.
 
-| Check     | Displayed           | Method                                 |
-| --------- | ------------------- | -------------------------------------- |
-| `primary` | "Cloudflare tunnel" | HTTP GET of the local metrics endpoint |
+| Check           | Displayed           | Method                                            |
+| --------------- | ------------------- | ------------------------------------------------- |
+| `primary`       | "Cloudflare tunnel" | HTTP GET of the loopback metrics endpoint         |
+| `metrics-proxy` | "Metrics"           | Successful HTTP HEAD response from the scrape URL |
 
-The metrics server comes up before the tunnel finishes connecting, so a pass means the process is alive and serving — not that the tunnel is registered at the edge. A failure therefore means the process is gone or never started: the usual causes are a missing or rejected credentials file (the tunnel was deleted in Cloudflare after being selected here) and no outbound network. The service log carries cloudflared's own reason.
+The local metrics server can respond before the tunnel connects to Cloudflare. Check the Cloudflare Tunnel service log if the local check fails. If the **Metrics** check fails while the tunnel check succeeds, check the metrics proxy log for the failed scrape.
 
 Whether traffic is actually arriving is not covered by this check. Confirm that against the public hostname itself, or against the connection count on the metrics endpoint — and read the failure the hostname gives you, because the two modes have different causes. A Cloudflare error page means the route exists and the origin is not answering: check that the target service is running, and check **Managed Public Routes** for the internal target cloudflared is dialing. A hostname that does not resolve at all means the DNS record is missing, which is created separately from the route; the add action reports when it could not create one, and the CNAME it returns has to be added, proxied, in the Cloudflare dashboard.
 
@@ -183,7 +185,7 @@ Restoring onto a **second** server while the first is still running points the s
 4. **Routes are proxied HTTP origins.** A managed route is written as a plaintext origin at the target's bridge address. A service that only accepts TLS on that port cannot be routed this way from here.
 5. **Whole-hostname rules only.** A rule with a path is never adopted, rewritten, or removed by this package. Two whole-hostname rules for the same hostname stop the update entirely rather than resolving the ambiguity.
 6. **DNS creation can fall back to manual.** The CNAME is created through `cloudflared` using the zone's certificate. If that fails — a conflicting record, a revoked certificate — the tunnel route is still added and the action returns the record to create by hand.
-7. **The metrics endpoint is local.** It is not routed through the tunnel and is not published on the internet by this package.
+7. **The Metrics interface serves Prometheus data.** Use the StartOS address to scrape `/metrics`. Tunnel configuration and diagnostics are accessible only within the service.
 8. **Changing the selected tunnel does not move existing routes.** The store's routes are pushed onto the newly selected tunnel at the next reconcile, but their DNS records still point at the old tunnel until they are recreated.
 9. **Automatic route updates need access to the Cloudflare API.** If an update fails, the previous Cloudflare configuration remains in place and the repair task appears. Run **Repair Cloudflare Routes** after fixing the reported cause; a later target-address change also triggers another attempt.
 
@@ -199,6 +201,7 @@ architectures:
   - aarch64
 subcontainers:
   - main # the primary daemon
+  - metrics-proxy # Nginx serving /metrics
   - cf-login # transient: interactive login
   - cf-cmd # transient: tunnel list / create / token
   - route-dns # transient: DNS CNAME creation
@@ -226,4 +229,5 @@ tasks:
   - { action: repair-routes, severity: important }
 health_checks:
   - primary # displayed "Cloudflare tunnel"
+  - metrics-proxy # displayed "Metrics"
 ```
