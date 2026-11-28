@@ -7,6 +7,8 @@ const dict = {
   'Cloudflare tunnel is not running': 3,
   'No Cloudflare tunnel is configured.': 4,
   'Cloudflared configuration is unavailable.': 5,
+  'Prometheus metrics are available': 6,
+  'Prometheus metrics are unavailable': 7,
 
   // interfaces.ts
   Metrics: 100,
