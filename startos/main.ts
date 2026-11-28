@@ -4,6 +4,37 @@ import { i18n } from './i18n'
 import { metricsPort } from './interfaces'
 
 const diagnosticsPort = 20242
+const metricsProxyConfPath = '/etc/nginx/cloudflared-metrics.conf'
+const metricsProxyConf = `user www-data;
+error_log stderr;
+
+events {}
+
+http {
+    access_log off;
+
+    server {
+        listen ${metricsPort};
+
+        location = /metrics {
+            # Location matching normalizes the URI. Require the original path.
+            if ($request_uri !~ "^/metrics([?]|$)") {
+                return 404;
+            }
+
+            limit_except GET {
+                deny all;
+            }
+
+            proxy_pass http://127.0.0.1:${diagnosticsPort}/metrics;
+        }
+
+        location / {
+            return 404;
+        }
+    }
+}
+`
 
 export const main = sdk.setupMain(async ({ effects }) => {
   console.info('Starting cloudflared...')
@@ -67,15 +98,24 @@ export const main = sdk.setupMain(async ({ effects }) => {
     requires: [],
   })
 
+  const metricsProxy = sdk.SubContainer.of(
+    effects,
+    { imageId: 'main' },
+    sdk.Mounts.of(),
+    'metrics-proxy',
+  )
+  await metricsProxy.writeFile(metricsProxyConfPath, metricsProxyConf)
+
   return daemons.addDaemon('metrics-proxy', {
-    subcontainer: sdk.SubContainer.of(
-      effects,
-      { imageId: 'main' },
-      sdk.Mounts.of(),
-      'metrics-proxy',
-    ),
+    subcontainer: metricsProxy,
     exec: {
-      command: ['/usr/local/bin/start-metrics-proxy.sh'],
+      command: [
+        '/usr/sbin/nginx',
+        '-c',
+        metricsProxyConfPath,
+        '-g',
+        'daemon off;',
+      ],
     },
     ready: {
       display: i18n('Metrics'),
