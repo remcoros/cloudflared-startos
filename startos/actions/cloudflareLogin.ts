@@ -7,7 +7,7 @@ const LOGIN_URL_PATH = '/start9/login-url.txt'
 const LOGIN_SESSION_PATH = '/start9/login-session-id.txt'
 
 const mounts = sdk.Mounts.of().mountVolume({
-  volumeId: 'main',
+  volume: sdk.volumes.main,
   subpath: null,
   mountpoint: '/root/data',
   readonly: false,
