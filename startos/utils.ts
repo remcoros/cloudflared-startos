@@ -4,13 +4,13 @@ import { T } from '@start9labs/start-sdk'
 // Cloudflared CLI mounts require writable credentials.
 export const cfMounts = sdk.Mounts.of()
   .mountVolume({
-    volumeId: 'main',
+    volume: sdk.volumes.main,
     subpath: null,
     mountpoint: '/root/data',
     readonly: false,
   })
   .mountVolume({
-    volumeId: 'main',
+    volume: sdk.volumes.main,
     subpath: '.cloudflared',
     mountpoint: '/root/.cloudflared',
     readonly: false,

@@ -55,13 +55,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
       },
       sdk.Mounts.of()
         .mountVolume({
-          volumeId: 'main',
+          volume: sdk.volumes.main,
           subpath: null,
           mountpoint: '/root/data',
           readonly: false,
         })
         .mountVolume({
-          volumeId: 'main',
+          volume: sdk.volumes.main,
           subpath: '.cloudflared',
           mountpoint: '/root/.cloudflared',
           readonly: true,
